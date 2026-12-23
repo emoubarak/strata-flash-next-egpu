@@ -1,6 +1,6 @@
 {
  "_comment": "Strata serve config for Qwen3.8-Flash-Next Q2_0 on RTX 3060 Ti 8 GB (OCuLink Gen4) + Ryzen 7 8845HS.",
- "_comment2": "Copy to your Strata checkout as strata-q2_0.json and replace $HOME. Measured on Strata 0.1.43; see ../README.md.",
+ "_comment2": "Copy to your Strata checkout as strata-q2_0-bench.json and replace $HOME. Measured on Strata 0.1.43; see ../README.md.",
  "exe": "$HOME/src/strata/engine/strata",
  "args": [
   "--pack",
