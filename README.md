@@ -4,13 +4,15 @@
 
 Dated speed measurements and the full working config for **Qwen3.8-Flash-Next 180B (~6B active)**
 run with [Strata](https://github.com/Niko1221/Strata) on a mini PC whose only strong GPU is an
-**RTX 3060 Ti 8 GB attached over OCuLink (PCIe Gen4 x4)**.
+**RTX 3060 Ti 8 GB attached over OCuLink (PCIe Gen4 x4)**. For anyone who wants to run a large MoE model on an 8 GB
+card and needs the settings and the speeds to expect.
 
 > **Follow-up (Nov 2026):** same mini PC and cable with an RTX 3080 20 GB and Strata 0.2.9, prompt reads ~2,000 t/s
 > and generation 110-204 t/s: [emoubarak/strata-flash-next-rtx3080-20gb](https://github.com/emoubarak/strata-flash-next-rtx3080-20gb).
 
-All numbers below are measured on this machine with the frozen prompts in `bench/`. Nothing is estimated.
-Dates are in the filenames under `results/`.
+The speeds in the Speed table were measured on this machine with the prompts in `bench/`; their raw runs are in
+`results/`, dated in the filenames. The setting sweeps, quality scores and PCIe bandwidth come from lab notes, with no
+raw file in this repo.
 
 ## Hardware
 
@@ -36,12 +38,13 @@ Dates are in the filenames under `results/`.
 |---|---|
 | `Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001/2-of-00002.gguf` (37.6 + 28.8 GB) | [ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF), `Q2_0` subfolder, revision `ed59f92` (2026-09-29) |
 | MTP draft head (`mtp/rt/`, 0.9 GB) | downloaded by Strata `setup.py` for the Q2_0 pack |
-| Pack + tokenizer (`packs/q2_0/`) | idem |
-| Refusal direction (480 KB, optional abliteration) | [alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF](https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF) |
+| Pack + tokenizer (`packs/q2_0/`) | downloaded by Strata `setup.py` for the Q2_0 pack |
+| Refusal direction (480 KB, optional) | [alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF](https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF) |
 
-`setup.py --model qwen3.8-flash-next --family q2_0` fetches weights + MTP + pack. The refusal
-direction is subtracted from the residual stream at layers 4–44 (`--cvec-mode project`, see config):
-same speed (42.8 t/s poem before/after), answers lock-picking questions again.
+`./setup.sh --family qwen --model Q2_0` fetches weights, MTP head and pack. The refusal direction is a separate
+download (see Reproduce). It removes the model's refusal behaviour by projecting that direction out of the residual
+stream at layers 4-44 (`--cvec-mode project`). For the stock model, delete the `--control-vector*` and `--cvec*`
+arguments from the config.
 
 ## Retained config
 
@@ -65,25 +68,31 @@ export STRATA_PREFILL_CPU_SHARE=1   # REQUIRED, see trap #1
 | `--adapt-every 1 --adapt-swaps 160 --adapt-decay 0.97` | adaptive expert cache | 67.8 vs 66.3 (swaps 80) vs 62.3 (default) on the calibration test |
 | `--expert-cache auto` | 839 slots @64k (1212 @32k) | |
 | `fit_max_tokens: true` | shrink `max_tokens` instead of refusing oversized requests | |
+| cvec | refusal direction removed, layers 4–44 | optional |
 
 ![PCIe share sweep: 0 wins even at 6.68 GB/s](img/pcie-frac.svg)
-| cvec | refusal direction removed, layers 4–44 | |
 
 ## Speed (Gen4 link, 64k, retained config)
 
-Frozen prompts: `bench/prompt-benchmark.md` (Strata DETAILS.md excerpt, 7 893 tokens) and the
-ai-bench poem. `wall` includes HTTP overhead; `pp`/`tg` come from the engine log.
+Prompts: `bench/prompt-benchmark.md` (Strata DETAILS.md excerpt, 7,893 tokens), a short GPU-programming poem, and a
+rewrite of `bench/rewrite-source.py`. `wall` includes HTTP overhead; prompt read and generation come from the engine log.
 
 | Test | Prompt read | Generation | Drafts accepted |
 |---|---|---:|---|
-| Poem x3 | — | 52–55 t/s | ~45–60% |
-| Long prompt 7 893 tok | **~390 t/s** (~20 s) | 52–55 t/s | |
-| Code rewrite 931 tok | ~209 t/s | **82 t/s**, faithful | 658/676 (**97%**) |
+| Poem, 3 runs on each of Oct 13 and Oct 14 | short prompt | 50-59 t/s (median 55) | 52-65% |
+| Long prompt, 7,893 tokens (Oct 13 and 14) | **~390 t/s** (~20 s) | 51-55 t/s | 63-72% |
+| Code rewrite, 931 tokens (Oct 14) | ~209 t/s | **82 t/s**, faithful | 658/676 (**97%**) |
 
-History: on the Gen3-bridged link (1.1 GB/s) the same config read at 85 t/s and wrote 37–55 t/s
-(v0.1.41 wrote only 19–23 t/s). The Gen4 link multiplies reads ×4.7 and
-barely moves writes (+7%) — decode is CPU/VRAM-bound, not PCIe-bound, which is why `--pcie-frac 0`
-still wins at 6.68 GB/s.
+`rewrite-source.py` was edited after these runs (portable paths), so a new rewrite run reads a slightly different
+number of tokens. Its French comments are part of the frozen input. The raw files use two French keys:
+`reecriture` (rewrite) and `fidele` (faithful).
+
+History: on the earlier Gen3-bridged link (1.1 GB/s) the long prompt read at 85 t/s and generation ran at 37-55 t/s
+([raw run](https://github.com/emoubarak/strata-flash-next-egpu/blob/7d575ad/results/v043-calibre-cpushare1-20261012-0148.json)).
+Strata 0.1.41 wrote 19-23 t/s
+([raw run](https://github.com/emoubarak/strata-flash-next-egpu/blob/7d575ad/results/q2_0-cpushare1-20261009-2311.json)).
+Against the Gen4 32k run, the new link reads ×4.7 faster and writes +7% (poem median) to +15% (long prompt) faster:
+generation is CPU/VRAM-bound, which is why `--pcie-frac 0` still wins at 6.68 GB/s.
 
 ![Gen3 bridged vs Gen4: reads x4.7, writes +15%](img/gen3-vs-gen4.svg)
 
@@ -93,8 +102,8 @@ Also tried, no measurable effect, config unchanged: `--pool-workers` 7, `--adapt
 `--spec-min-p` 0.6, explicit `--prefill` 4096/8192 (clamped to 2048 by VRAM), `--lookup-chain` 2
 (MTP already accepts 97% on rewrites), `--pool-workers` 8/15, `STRATA_PREFILL_CPU_SHARE=0.7`,
 `--batch 2`, THP `always`, expert profile on code. Obsolete: `perf-ryzen` branch, v0.1.41 runs.
-4–5× slower, kept for reference: Strata on the 780M iGPU (HIP build, 10 t/s write).
-Raw runs: `results/` (reference only; the full sweep log lives in the author's lab notebook).
+Strata on the 780M iGPU (HIP build) was 4-5× slower (10 t/s write).
+`results/` keeps the reference runs only.
 
 ## Quality (same weights)
 
@@ -106,17 +115,30 @@ Raw runs: `results/` (reference only; the full sweep log lives in the author's l
 
 ## Reproduce
 
+The commands below install Strata, fetch the model and apply the config. `$REPO` is your clone of this repository.
+
 ```sh
+REPO=$PWD                                             # run from the root of this repository
 git clone https://github.com/Niko1221/Strata ~/src/strata
 cd ~/src/strata && git checkout 7695859a
-./setup.sh --model qwen3.8-flash-next --family q2_0   # ~66 GB download + CUDA build
-./setup.sh --calibrate --yes                          # ~35 min, verifies the table above on YOUR link
-# copy config/strata-q2_0.template.json -> strata-q2_0.json (replace $HOME), then serve (see above)
-python3 bench/bench_strata.py 18090 /path/to/engine.log mylabel
-python3 bench/bench_lookup.py 18090 /path/to/engine.log mylabel
+./setup.sh --family qwen --model Q2_0 --no-start      # ~66 GB download + CUDA build
+./setup.sh --calibrate --yes                          # ~35 min here; starts the model when done, stop it with Ctrl+C
+mkdir -p ~/.local/share/strata/cvec     # optional refusal direction used by the config template
+curl -fL -o ~/.local/share/strata/cvec/Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf \
+  https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF/resolve/main/Huihui-Qwen3.8-Flash-Next-refusal-direction-r.gguf
+sed "s|\$HOME|$HOME|g" "$REPO/config/strata-q2_0.template.json" > strata-q2_0.json
+STRATA_PREFILL_CPU_SHARE=1 .venv/bin/python serve/server.py --engine strata --config strata-q2_0.json --port 18090
 ```
 
-Needs ~46 GiB free RAM and the RTX free. First start takes minutes (38 GB expert load).
+In a second terminal, from this repository:
+
+```sh
+python3 bench/bench_strata.py 18090 ~/src/strata/strata-q2_0.log mylabel    # poem and long prompt
+python3 bench/bench_lookup.py 18090 ~/src/strata/strata-q2_0.log mylabel    # file rewrite
+```
+
+Both scripts write their JSON into `bench/`. Needs ~46 GiB free RAM and the whole card. First start takes minutes
+(38 GB expert load). The repository has no test suite: it holds a config, benchmark scripts and their results.
 
 ## Traps
 
