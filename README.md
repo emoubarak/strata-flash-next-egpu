@@ -14,19 +14,6 @@ The speeds in the Speed table were measured on this machine with the prompts in 
 `results/`, dated in the filenames. The setting sweeps, quality scores and PCIe bandwidth come from lab notes; their
 raw runs are not kept in `results/`.
 
-## Scope
-
-- Owns: benchmark scripts, the retained config and dated results for one machine with an RTX 3060 Ti 8 GB.
-- Does not: include the Strata engine or model weights, or promise the same speeds on other hardware.
-
-## Data sources
-
-External pages checked 2026-12-24.
-
-- Speeds and scores: measured locally (see the note above on which raw runs are kept).
-- Engine: [Strata](https://github.com/Niko1221/Strata) on GitHub.
-- Weights: [GSQ-RCO GGUF](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) and the optional [refusal direction](https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF) on Hugging Face.
-
 ## Hardware
 
 | Part | Detail |
@@ -155,6 +142,19 @@ python3 bench/bench_lookup.py 18090 ~/src/strata/strata-q2_0.log mylabel    # fi
 
 Both scripts write their JSON into `bench/`. Needs ~46 GiB free RAM and the whole card. First start takes minutes
 (38 GB expert load). The repository has no test suite: it holds a config, benchmark scripts and their results.
+
+## Scope
+
+- Owns: benchmark scripts, the retained config and dated results for one machine with an RTX 3060 Ti 8 GB.
+- Does not: include the Strata engine or model weights, or promise the same speeds on other hardware.
+
+## Data sources
+
+External pages checked 2026-12-24.
+
+- Speeds and scores: measured locally (see the note above on which raw runs are kept).
+- Engine: [Strata](https://github.com/Niko1221/Strata) on GitHub.
+- Weights: [GSQ-RCO GGUF](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF) and the optional [refusal direction](https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF) on Hugging Face.
 
 ## Traps
 
